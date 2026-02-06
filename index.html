@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mini Sintetizador — Web Audio</title>
+  <style>
+    :root{
+      --bg1:#0b1020;
+      --bg2:#111b3a;
+      --card: rgba(255,255,255,.08);
+      --card2: rgba(255,255,255,.12);
+      --text: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.70);
+      --accent: #7c5cff;
+      --accent2:#22c55e;
+      --shadow: 0 18px 50px rgba(0,0,0,.45);
+      --radius: 18px;
+    }
+
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100vh;
+      color:var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial;
+      background:
+        radial-gradient(1000px 700px at 10% 10%, rgba(124,92,255,.35), transparent 55%),
+        radial-gradient(900px 650px at 90% 20%, rgba(34,197,94,.28), transparent 55%),
+        linear-gradient(160deg, var(--bg1), var(--bg2));
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+    }
+
+    .wrap{
+      width:min(920px, 100%);
+      display:grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap:18px;
+    }
+    @media (max-width: 860px){
+      .wrap{grid-template-columns:1fr; }
+    }
+
+    .card{
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      backdrop-filter: blur(10px);
+    }
+    .header{
+      padding:22px 22px 10px;
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:14px;
+    }
+    h1{
+      margin:0;
+      font-size: clamp(20px, 2.6vw, 30px);
+      letter-spacing:.2px;
+    }
+    .sub{
+      margin:6px 0 0;
+      color: var(--muted);
+      line-height: 1.35;
+      font-size: 14px;
+    }
+    .pill{
+      margin-top:2px;
+      padding:7px 10px;
+      font-size:12px;
+      border-radius:999px;
+      background: rgba(255,255,255,.10);
+      border:1px solid rgba(255,255,255,.14);
+      color: var(--muted);
+      white-space:nowrap;
+    }
+
+    .content{ padding: 0 22px 22px; }
+    .grid{
+      margin-top:14px;
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:14px;
+    }
+    @media (max-width: 520px){
+      .grid{grid-template-columns:1fr;}
+    }
+
+    .field{
+      padding:14px;
+      border-radius: 14px;
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.12);
+    }
+    .labelrow{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      margin-bottom:10px;
+    }
+    label{
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .value{
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: rgba(255,255,255,.80);
+      background: rgba(0,0,0,.15);
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.12);
+    }
+
+    input[type="range"]{
+      width:100%;
+      accent-color: var(--accent);
+    }
+    select, button{
+      width:100%;
+      padding:12px 12px;
+      border-radius: 12px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.08);
+      color: var(--text);
+      outline:none;
+      font-size: 14px;
+    }
+    select:focus, button:focus, input:focus{
+      box-shadow: 0 0 0 3px rgba(124,92,255,.22);
+    }
+
+    .actions{
+      margin-top:14px;
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:12px;
+    }
+    @media (max-width: 520px){
+      .actions{grid-template-columns:1fr;}
+    }
+
+    .btn{
+      cursor:pointer;
+      transition: transform .08s ease, background .15s ease;
+      user-select:none;
+    }
+    .btn:active{ transform: translateY(1px); }
+    .primary{
+      background: linear-gradient(135deg, rgba(124,92,255,.95), rgba(124,92,255,.55));
+      border-color: rgba(255,255,255,.18);
+    }
+    .secondary{
+      background: rgba(255,255,255,.10);
+    }
+
+    .side{
+      padding:18px;
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+    }
+    .meter{
+      padding:16px;
+      border-radius: 14px;
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.12);
+    }
+    .meter h2{
+      margin:0 0 8px;
+      font-size: 14px;
+      color: rgba(255,255,255,.85);
+      letter-spacing:.2px;
+    }
+    .bars{
+      display:flex;
+      align-items:flex-end;
+      gap:6px;
+      height:86px;
+      padding:10px 8px;
+      border-radius:12px;
+      background: rgba(0,0,0,.18);
+      border:1px solid rgba(255,255,255,.10);
+      overflow:hidden;
+    }
+    .bar{
+      width: 10px;
+      height: 12px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, rgba(34,197,94,.95), rgba(124,92,255,.75));
+      opacity:.9;
+      transform-origin: bottom;
+      transform: scaleY(.12);
+    }
+    .note{
+      padding:14px;
+      border-radius: 14px;
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.12);
+      color: var(--muted);
+      font-size: 13px;
+      line-height:1.45;
+    }
+
+    .kbd{
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap:10px;
+    }
+    .key{
+      padding:12px 10px;
+      border-radius: 14px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.08);
+      cursor:pointer;
+      transition: transform .08s ease, background .15s ease;
+      text-align:center;
+      font-size: 13px;
+      user-select:none;
+    }
+    .key:active{ transform: translateY(1px); }
+    .key small{ display:block; margin-top:4px; color: rgba(255,255,255,.70); font-size: 11px; }
+
+    footer{
+      margin-top:8px;
+      color: rgba(255,255,255,.55);
+      font-size: 12px;
+      text-align:center;
+    }
+    a{ color: rgba(255,255,255,.8); }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="card">
+      <div class="header">
+        <div>
+          <h1>Mini Sintetizador (HTML + JS)</h1>
+          <p class="sub">
+            Genera un tono con <b>Web Audio API</b>. Ideal para subir a <b>GitHub Pages</b>.
+            Ajusta frecuencia, forma de onda, volumen y duración.
+          </p>
+        </div>
+        <div class="pill" id="statusPill">🔇 Audio bloqueado</div>
+      </div>
+
+      <div class="content">
+        <div class="grid">
+          <div class="field">
+            <div class="labelrow">
+              <label for="freq">Frecuencia</label>
+              <div class="value"><span id="freqVal">440</span> Hz</div>
+            </div>
+            <input id="freq" type="range" min="80" max="1200" value="440" step="1" />
+          </div>
+
+          <div class="field">
+            <div class="labelrow">
+              <label for="wave">Forma de onda</label>
+              <div class="value" id="waveVal">sine</div>
+            </div>
+            <select id="wave">
+              <option value="sine">sine (suave)</option>
+              <option value="triangle">triangle</option>
+              <option value="square">square (más agresiva)</option>
+              <option value="sawtooth">sawtooth</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <div class="labelrow">
+              <label for="vol">Volumen</label>
+              <div class="value"><span id="volVal">35</span>%</div>
+            </div>
+            <input id="vol" type="range" min="0" max="100" value="35" step="1" />
+          </div>
+
+          <div class="field">
+            <div class="labelrow">
+              <label for="dur">Duración</label>
+              <div class="value"><span id="durVal">0.5</span> s</div>
+            </div>
+            <input id="dur" type="range" min="0.05" max="2.5" value="0.5" step="0.05" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn primary" id="startBtn">Iniciar audio</button>
+          <button class="btn secondary" id="playBtn" disabled>▶ Reproducir tono</button>
+        </div>
+
+        <div class="actions">
+          <button class="btn secondary" id="stopBtn" disabled>⏹ Detener</button>
+          <button class="btn secondary" id="beepBtn" disabled>🔔 Beep rápido</button>
+        </div>
+
+        <footer>
+          Tip: en móviles, toca primero <b>Iniciar audio</b>. Luego ya puedes reproducir.
+        </footer>
+      </div>
+    </section>
+
+    <aside class="card side">
+      <div class="meter">
+        <h2>Medidor (visual simple)</h2>
+        <div class="bars" aria-hidden="true">
+          <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+          <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+          <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+        </div>
+      </div>
+
+      <div class="meter">
+        <h2>Teclas rápidas</h2>
+        <div class="kbd" id="kbd">
+          <div class="key" data-f="261.63">Do <small>261.63</small></div>
+          <div class="key" data-f="293.66">Re <small>293.66</small></div>
+          <div class="key" data-f="329.63">Mi <small>329.63</small></div>
+          <div class="key" data-f="349.23">Fa <small>349.23</small></div>
+          <div class="key" data-f="392.00">Sol <small>392.00</small></div>
+          <div class="key" data-f="440.00">La <small>440.00</small></div>
+          <div class="key" data-f="493.88">Si <small>493.88</small></div>
+          <div class="key" data-f="523.25">Do ↑ <small>523.25</small></div>
+        </div>
+      </div>
+
+      <div class="note">
+        <b>¿Cómo se genera el sonido?</b><br/>
+        Se crea un <i>OscillatorNode</i> (frecuencia + onda) y un <i>GainNode</i> (volumen).
+        Se aplica una envolvente suave para evitar “clicks” al iniciar/detener.
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // ---- Estado de audio ----
+    let audioCtx = null;
+    let gain = null;
+    let currentOsc = null;
+
+    const statusPill = document.getElementById('statusPill');
+    const startBtn = document.getElementById('startBtn');
+    const playBtn = document.getElementById('playBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const beepBtn = document.getElementById('beepBtn');
+
+    const freq = document.getElementById('freq');
+    const wave = document.getElementById('wave');
+    const vol  = document.getElementById('vol');
+    const dur  = document.getElementById('dur');
+
+    const freqVal = document.getElementById('freqVal');
+    const waveVal = document.getElementById('waveVal');
+    const volVal  = document.getElementById('volVal');
+    const durVal  = document.getElementById('durVal');
+
+    const bars = Array.from(document.querySelectorAll('.bar'));
+    let meterTimer = null;
+
+    function setPill(on){
+      if(on){
+        statusPill.textContent = '🔊 Audio listo';
+        statusPill.style.borderColor = 'rgba(34,197,94,.35)';
+      }else{
+        statusPill.textContent = '🔇 Audio bloqueado';
+        statusPill.style.borderColor = 'rgba(255,255,255,.14)';
+      }
+    }
+
+    function ensureAudio(){
+      if(!audioCtx){
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        gain = audioCtx.createGain();
+        gain.gain.value = 0;
+        gain.connect(audioCtx.destination);
+      }
+      return audioCtx;
+    }
+
+    async function unlockAudio(){
+      const ctx = ensureAudio();
+      if(ctx.state !== 'running'){
+        await ctx.resume();
+      }
+      setPill(true);
+      playBtn.disabled = false;
+      beepBtn.disabled = false;
+      startBtn.textContent = 'Audio iniciado ✔';
+      startBtn.disabled = true;
+    }
+
+    function getSettings(){
+      return {
+        f: Number(freq.value),
+        w: wave.value,
+        v: Number(vol.value) / 100,
+        d: Number(dur.value)
+      };
+    }
+
+    function stopTone(){
+      if(currentOsc){
+        try{ currentOsc.stop(); }catch(e){}
+        try{ currentOsc.disconnect(); }catch(e){}
+        currentOsc = null;
+      }
+      stopBtn.disabled = true;
+      // baja el medidor
+      if(meterTimer){
+        clearInterval(meterTimer);
+        meterTimer = null;
+      }
+      bars.forEach(b => b.style.transform = 'scaleY(.12)');
+    }
+
+    function playTone(custom = {}){
+      const ctx = ensureAudio();
+      if(ctx.state !== 'running'){
+        // Si el usuario no inició audio aún:
+        return;
+      }
+
+      stopTone(); // solo 1 tono a la vez
+
+      const s = { ...getSettings(), ...custom };
+
+      const osc = ctx.createOscillator();
+      osc.type = s.w;
+      osc.frequency.value = s.f;
+
+      // Envolvente suave para evitar clicks
+      const now = ctx.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, s.v), now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + s.d);
+
+      osc.connect(gain);
+      osc.start(now);
+      osc.stop(now + s.d + 0.05);
+
+      currentOsc = osc;
+      stopBtn.disabled = false;
+
+      // Medidor simple animado (no es un analizador real, pero se ve bien)
+      meterTimer = setInterval(() => {
+        const intensity = Math.min(1, s.v * 2.2);
+        bars.forEach((b, i) => {
+          const jitter = (Math.sin(Date.now()/120 + i) + 1) / 2; // 0..1
+          const level = 0.12 + (0.88 * intensity * jitter);
+          b.style.transform = `scaleY(${level.toFixed(3)})`;
+        });
+      }, 60);
+
+      // Al terminar, limpiamos
+      setTimeout(() => stopTone(), (s.d * 1000) + 80);
+    }
+
+    // ---- UI bindings ----
+    function syncLabels(){
+      freqVal.textContent = freq.value;
+      waveVal.textContent = wave.value;
+      volVal.textContent = vol.value;
+      durVal.textContent = dur.value;
+    }
+    [freq, wave, vol, dur].forEach(el => el.addEventListener('input', syncLabels));
+    syncLabels();
+
+    startBtn.addEventListener('click', unlockAudio);
+    playBtn.addEventListener('click', () => playTone());
+    stopBtn.addEventListener('click', stopTone);
+    beepBtn.addEventListener('click', () => playTone({ d: 0.12, f: 880 }));
+
+    // Teclas rápidas
+    document.getElementById('kbd').addEventListener('click', (e) => {
+      const key = e.target.closest('.key');
+      if(!key) return;
+      const f = Number(key.dataset.f);
+      freq.value = String(Math.round(f));
+      syncLabels();
+      playTone({ f, d: 0.35 });
+    });
+
+    // Si el navegador suspende audio (cambio de pestaña), reflejar estado
+    document.addEventListener('visibilitychange', () => {
+      if(audioCtx && audioCtx.state !== 'running'){
+        setPill(false);
+        startBtn.disabled = false;
+        startBtn.textContent = 'Iniciar audio';
+        playBtn.disabled = true;
+        beepBtn.disabled = true;
+        stopTone();
+      }
+    });
+
+    setPill(false);
+  </script>
+</body>
+</html>
